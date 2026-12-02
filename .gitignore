@@ -113,3 +113,7 @@ wvdutil/lint.bat
 wvdutil/unscramble.py
 .vs/slnx.sqlite
 wangemu
+
+# WebAssembly build & GitHub Pages output
+web/build/
+dist/

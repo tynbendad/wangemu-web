@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Wang 2200T/PCS-II Emulator</title>
+    <style>
+        body {
+            background-color: #111;
+            color: #00ff66;
+            font-family: monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            min-height: 100vh;
+            padding: 20px 0;
+        }
+        h1 {
+            margin-bottom: 10px;
+            font-size: 1.5em;
+            text-shadow: 0 0 8px rgba(0, 255, 102, 0.6);
+        }
+        #terminal-container {
+            position: relative;
+            background: #000;
+            padding: 20px;
+            border: 4px solid #333;
+            border-radius: 8px;
+            box-shadow: 0 0 20px rgba(0, 255, 102, 0.3), inset 0 0 15px rgba(0, 0, 0, 0.8);
+        }
+        canvas {
+            display: block;
+            background-color: #050a05;
+            box-shadow: inset 0 0 10px rgba(0, 255, 102, 0.2);
+        }
+        .scanlines {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            bottom: 20px;
+            background: linear-gradient(
+                rgba(18, 16, 16, 0) 50%, 
+                rgba(0, 0, 0, 0.25) 50%
+            );
+            background-size: 100% 4px;
+            pointer-events: none;
+        }
+        #status {
+            margin-top: 10px;
+            font-size: 0.9em;
+            color: #888;
+        }
+    </style>
+</head>
+<body>
+    <h1>Wang 2200T/PCS-II Emulator</h1>
+
+    <!-- 1. Console Keys (Top) -->
+    <div id="sys-controls" style="margin-bottom: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+        <button onclick="sendSpecial(0x0200)" style="background:#332200; color:#ffcc00; border:1px solid #ffcc00; padding:5px 12px; font-family:monospace; cursor:pointer;">HALT / STEP (Ctrl+C)</button>
+        <button onclick="sendSpecial(0xF0)" style="background:#1a2633; color:#66ccff; border:1px solid #66ccff; padding:5px 12px; font-family:monospace; cursor:pointer;">EDIT (Insert)</button>
+        <button onclick="sendSpecial(0x0201)" style="background:#222; color:#00ff66; border:1px solid #00ff66; padding:5px 12px; font-family:monospace; cursor:pointer;">RESET</button>
+        <button onclick="doColdReset()" style="background:#331111; color:#ff6666; border:1px solid #ff6666; padding:5px 12px; font-family:monospace; cursor:pointer;">COLD REBOOT</button>
+        <button onclick="copyScreen()" style="background:#162916; color:#00ff66; border:1px solid #00ff66; padding:5px 12px; font-family:monospace; cursor:pointer;">COPY SCREEN</button>
+        <button onclick="pasteClipboard()" style="background:#162916; color:#00ff66; border:1px solid #00ff66; padding:5px 12px; font-family:monospace; cursor:pointer;">PASTE TEXT (Ctrl+V)</button>
+        <button id="turboBtn" onclick="toggleTurbo()" style="background:#222; color:#888; border:1px solid #555; padding:5px 12px; font-family:monospace; cursor:pointer;">SPEED: 1x (REALTIME)</button>
+    </div>
+
+    <!-- 2. CRT Terminal -->
+    <div id="terminal-container">
+        <canvas id="crtCanvas" width="640" height="400" tabindex="0" style="outline: none;"></canvas>
+        <div class="scanlines"></div>
+    </div>
+
+    <!-- 3. Status Line -->
+    <div id="status" style="margin-top: 8px; margin-bottom: 12px; font-size: 0.9em; color: #888;">
+        Loading WebAssembly...
+    </div>
+
+    <div id="preset-instructions" style="
+      display: none;
+      margin-top: 10px;
+      margin-bottom: 10px;
+      padding: 10px 14px;
+      background: #071409;
+      border: 1px solid #1e592c;
+      border-left: 4px solid #33ff66;
+      color: #98ffb0;
+      font-family: monospace;
+      font-size: 13px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    "></div>
+
+    <!-- 4. Floppy Drives (Below Terminal) -->
+    <div id="disk-controls" style="margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; background: #1a1a1a; padding: 10px 16px; border: 1px solid #333; border-radius: 6px; width: 640px; box-sizing: border-box;">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                <strong>Drive F (0):</strong>
+                <select id="disk0Select" onchange="loadServerWvd(0, this)" style="background:#222; color:#00ff66; border:1px solid #444; padding:3px 6px; font-family:monospace;">
+                    <option value="">-- Server Disks --</option>
+                    <!-- Add your .wvd filenames from ~/wangemu/src/disks/ here -->
+                </select>
+                <input type="file" id="disk0Input" accept=".wvd" onchange="loadWvd(0, this)" style="color: #00ff66; max-width: 180px;">
+            </div>
+            <div style="display: flex; gap: 6px;">
+                <button onclick="saveWvd(0)" style="background:#222; color:#00ff66; border:1px solid #00ff66; padding:3px 8px; font-family:monospace; cursor:pointer;">Download</button>
+                <button onclick="ejectWvd(0)" style="background:#222; color:#ff6666; border:1px solid #ff6666; padding:3px 8px; font-family:monospace; cursor:pointer;">Eject</button>
+            </div>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                <strong>Drive R (1):</strong>
+                <select id="disk1Select" onchange="loadServerWvd(1, this)" style="background:#222; color:#00ff66; border:1px solid #00ff66; padding:3px 6px; font-family:monospace;">
+                    <option value="">-- Server Disks --</option>
+                    <!-- Add your .wvd filenames from ~/wangemu/src/disks/ here -->
+                </select>
+                <input type="file" id="disk1Input" accept=".wvd" onchange="loadWvd(1, this)" style="color: #00ff66; max-width: 180px;">
+            </div>
+            <div style="display: flex; gap: 6px;">
+                <button onclick="saveWvd(1)" style="background:#222; color:#00ff66; border:1px solid #00ff66; padding:3px 8px; font-family:monospace; cursor:pointer;">Download</button>
+                <button onclick="ejectWvd(1)" style="background:#222; color:#ff6666; border:1px solid #ff6666; padding:3px 8px; font-family:monospace; cursor:pointer;">Eject</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. Quick Reference Cheat Sheet (Bottom) -->
+    <div id="cheat-sheet" style="padding: 12px 16px; background: #161a16; border: 1px solid #2a3a2a; border-radius: 6px; font-size: 0.85em; color: #99cc99; width: 640px; box-sizing: border-box;">
+        <div style="margin-bottom: 8px; color: #00ff66;"><strong>Wang 2200 BASIC Quick Reference (ALL CAPS)</strong></div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px 28px;">
+            <div style="display: flex; justify-content: space-between;"><code>LIST DC F</code><span style="color:#77aa77;">Catalog (F or R)</span></div>
+            <div style="display: flex; justify-content: space-between;"><code>RUN</code><span style="color:#77aa77;">Run program</span></div>
+            <div style="display: flex; justify-content: space-between;"><code>LOAD DC F "NAME"</code><span style="color:#77aa77;">Load (F or R)</span></div>
+            <div style="display: flex; justify-content: space-between;"><code>LIST</code><span style="color:#77aa77;">List memory</span></div>
+            <div style="display: flex; justify-content: space-between;"><code>SAVE DC F "NAME"</code><span style="color:#77aa77;">Save (F or R)</span></div>
+            <div style="display: flex; justify-content: space-between;"><code>CLEAR</code><span style="color:#77aa77;">Erase memory</span></div>
+            <div style="display: flex; justify-content: space-between;"><code>EDIT (Insert)</code><span style="color:#77aa77;">Line edit mode</span></div>
+            <div style="display: flex; justify-content: space-between;"><code>HALT (Ctrl+C)</code><span style="color:#77aa77;">Break / step</span></div>
+        </div>
+    </div>
+
+    <!-- 6. Quick Launch Presets -->
+    <!-- Quick Launch Presets (populated automatically from PRESETS) -->
+    <div id="presets-bar" style="margin-bottom: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: #161a16; padding: 8px 16px; border: 1px solid #2a3a2a; border-radius: 6px; width: 640px; box-sizing: border-box;">
+        <strong style="color: #00ff66; margin-right: 4px;">Quick Launch:</strong>
+    </div>
+
+    <footer style="max-width: 820px; margin: 28px auto 16px; padding: 14px 18px; border-top: 1px solid #1f3a1f; color: #7fbf7f; font-family: monospace; font-size: 12px; line-height: 1.6;">
+    <div>
+        <strong>Core Emulator Attribution:</strong> Built on
+        <a href="https://github.com/jtbattle/wangemu" target="_blank" rel="noopener" style="color: #00ff66;">wangemu</a>,
+        the Wang 2200 Computer Emulator created by <strong>Jim Battle</strong>
+        (<a href="https://wang2200.org" target="_blank" rel="noopener" style="color: #00ff66;">wang2200.org</a>),
+        with macOS &amp; printer contributions by Paul Heller.
+    </div>
+    <div>
+        <strong>License:</strong> Original emulator core and character ROM bitmaps are released under the
+        <a href="./LICENSE" target="_blank" rel="noopener" style="color: #00ff66;">MIT License</a>
+        (Copyright &copy; Jim Battle). All original copyright and license notices are preserved in the repository.
+    </div>
+    <div style="margin-top: 6px; color: #5f9f5f;">
+        <strong>AI Disclosure:</strong> The WebAssembly build harness, HTML5 CRT canvas renderer, virtual disk controls, and web interface were created with the assistance of AI.
+    </div>
+    </footer>
+
+    <script>
+        const canvas = document.getElementById('crtCanvas');
+        const ctx = canvas.getContext('2d');
+        const statusEl = document.getElementById('status');
+
+        // Font settings
+        const charWidth = 8;
+        const charHeight = 16;
+        ctx.font = '16px monospace';
+        ctx.textBaseline = 'top';
+
+        let audioCtx = null;
+
+        function unlockAudio() {
+            if (!audioCtx) {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (Ctx) audioCtx = new Ctx();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+        window.addEventListener('keydown', unlockAudio, { once: true });
+        window.addEventListener('click', unlockAudio, { once: true });
+
+        window.playBeep = function() {
+            try {
+                unlockAudio();
+                if (!audioCtx) return;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'square';          // Classic 1970s terminal piezo/speaker tone
+                osc.frequency.value = 950;    // ~950 Hz Wang 2200 bell pitch
+                gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.12);
+            } catch (e) {
+                console.warn('Beep failed:', e);
+            }
+        };
+
+        window.sendSpecial = function(code) {
+            if (Module._send_keystroke) {
+                Module._send_keystroke(code);
+            }
+            canvas.focus();
+        };
+
+        window.doColdReset = function() {
+            if (Module._trigger_reset) {
+                Module.ccall('trigger_reset', null, ['number'], [1]);
+            }
+            canvas.focus();
+            showPresetInstructions(null);
+        };
+
+        let isTurbo = false;
+
+        window.toggleTurbo = function() {
+            isTurbo = !isTurbo;
+            if (Module._set_turbo) {
+                Module.ccall('set_turbo', null, ['number'], [isTurbo ? 1 : 0]);
+            }
+            const btn = document.getElementById('turboBtn');
+            const statusEl = document.getElementById('status');
+            if (isTurbo) {
+                btn.textContent = 'SPEED: TURBO (MAX)';
+                btn.style.background = '#162916';
+                btn.style.color = '#00ff66';
+                btn.style.borderColor = '#00ff66';
+                statusEl.textContent = 'Turbo mode enabled (uncapped CPU & fast disk I/O).';
+            } else {
+                btn.textContent = 'SPEED: 1x (REALTIME)';
+                btn.style.background = '#222';
+                btn.style.color = '#888';
+                btn.style.borderColor = '#555';
+                statusEl.textContent = 'Realtime 1x speed restored.';
+            }
+            canvas.focus();
+        };
+
+        const diskNames = ['drive_f.wvd', 'drive_r.wvd'];
+
+        async function populateServerDisks() {
+            let files = [];
+            try {
+                // First try static manifest.json (works on any static host / GitHub Pages)
+                const mRes = await fetch('disks/manifest.json');
+                if (mRes.ok) {
+                    files = await mRes.json();
+                } else {
+                    // Fallback: parse Python http.server directory listing of disks/
+                    const dRes = await fetch('disks/');
+                    if (dRes.ok) {
+                        const html = await dRes.text();
+                        const matches = [...html.matchAll(/href="([^"]+\.wvd)"/gi)];
+                        files = matches.map(m => decodeURIComponent(m[1]));
+                    }
+                }
+            } catch (e) {}
+
+            [0, 1].forEach(drive => {
+                const sel = document.getElementById('disk' + drive + 'Select');
+                if (!sel) return;
+                files.forEach(fname => {
+                    const opt = document.createElement('option');
+                    opt.value = fname;
+                    opt.textContent = fname;
+                    sel.appendChild(opt);
+                });
+            });
+        }
+        populateServerDisks();
+
+        function waitForPrompt(timeoutMs = 15000) {
+            return new Promise((resolve) => {
+                const start = Date.now();
+                const timer = setInterval(() => {
+                    const clean = lastScreenText.replace(/[^\x20-\x7E\n]/g, '');
+                    const lines = clean.split('\n').map(l => l.trim()).filter(Boolean);
+                    const lastLine = lines[lines.length - 1] || '';
+                    // Cold boot ends with "READY"; subsequent prompts end with ":"
+                    if (lastLine === 'READY' || lastLine === ':' || (Date.now() - start) >= timeoutMs) {
+                        clearInterval(timer);
+                        resolve(lastLine === 'READY' || lastLine === ':');
+                    }
+                }, 50);
+            });
+        }
+
+        function showPresetInstructions(instructions) {
+          const box = document.getElementById("preset-instructions");
+          if (instructions) {
+            box.textContent = instructions;
+            box.style.display = "block";
+          } else {
+            box.textContent = "";
+            box.style.display = "none";
+          }
+        }
+
+        window.launchPreset = async function(instructions, wvdFile, programName) {
+            if (!Module._send_keystroke || isPasting) return;
+            const statusEl = document.getElementById('status');
+
+            showPresetInstructions(instructions);
+
+            // 1. Cold reboot to halt any running program and reset memory cleanly
+            if (Module._trigger_reset) {
+                Module.ccall('trigger_reset', null, ['number'], [1]);
+            }
+            statusEl.textContent = 'Cold rebooting...';
+            await new Promise(r => setTimeout(r, 300));
+            await waitForPrompt(15000);
+
+            // 2. Mount the server .wvd image into Drive F (0)
+            const sel0 = document.getElementById('disk0Select');
+            if (sel0) sel0.value = wvdFile;
+            await loadServerWvd(0, { value: wvdFile, blur: () => {} });
+
+            // 3. Type LOAD DC F "PROGRAM"
+            statusEl.textContent = `Loading "${programName}" from ${wvdFile}...`;
+            await feedTextToEmulator(`LOAD DC F "${programName}"\n`);
+
+            // 4. Wait until the Wang 2200 prints : on the CRT after disk load completes
+            await new Promise(r => setTimeout(r, 150));
+            const loaded = await waitForPrompt(15000);
+
+            if (loaded) {
+                await feedTextToEmulator(`RUN\n`);
+                statusEl.textContent = `Running "${programName}" (${wvdFile})`;
+            } else {
+                statusEl.textContent = `Timed out waiting for "${programName}" to finish loading.`;
+            }
+            canvas.focus();
+        };
+
+        window.loadServerWvd = async function(drive, selectEl) {
+            const fname = selectEl.value;
+            if (!fname) return;
+            const fs = Module.FS || FS;
+            const driveLetter = (drive === 0) ? 'F' : 'R';
+            const statusEl = document.getElementById('status');
+            statusEl.textContent = `Fetching ${fname}...`;
+            try {
+                const res = await fetch('disks/' + encodeURIComponent(fname));
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = new Uint8Array(await res.arrayBuffer());
+                try { fs.mkdir('/disks'); } catch (e) {}
+                const vpath = '/disks/drive' + drive + '.wvd';
+                diskNames[drive] = fname;
+                fs.writeFile(vpath, data);
+                const ok = Module.ccall('mount_disk', 'number', ['number', 'string'], [drive, vpath]);
+                statusEl.textContent = ok
+                    ? `Mounted ${fname} into Drive ${driveLetter}`
+                    : `Failed to mount ${fname}`;
+                document.getElementById('disk' + drive + 'Input').value = '';
+            } catch (err) {
+                statusEl.textContent = `Error loading ${fname}: ${err.message}`;
+            }
+            selectEl.blur();
+            canvas.focus();
+        };
+
+        window.loadWvd = async function(drive, inputEl) {
+            const file = inputEl.files[0];
+            if (!file) return;
+            const fs = Module.FS || FS;
+            const driveLetter = (drive === 0) ? 'F' : 'R';
+            try { fs.mkdir('/disks'); } catch (e) {}
+            const data = new Uint8Array(await file.arrayBuffer());
+            const vpath = '/disks/drive' + drive + '.wvd';
+            diskNames[drive] = file.name;
+            fs.writeFile(vpath, data);
+            const ok = Module.ccall('mount_disk', 'number', ['number', 'string'], [drive, vpath]);
+            document.getElementById('status').textContent = ok
+                ? `Mounted ${file.name} into Drive ${driveLetter}`
+                : `Failed to mount ${file.name}`;
+            inputEl.blur();
+            canvas.focus();
+            document.getElementById('disk' + drive + 'Select').value = '';
+        };
+
+        window.saveWvd = function(drive) {
+            const fs = Module.FS || FS;
+            const driveLetter = (drive === 0) ? 'F' : 'R';
+            const vpath = '/disks/drive' + drive + '.wvd';
+            Module.ccall('flush_disk', null, ['number'], [drive]);
+            try {
+                const data = fs.readFile(vpath);
+                const blob = new Blob([data], { type: 'application/octet-stream' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = diskNames[drive];
+                a.click();
+            } catch (e) {
+                alert('No disk mounted in Drive ' + driveLetter);
+            }
+            canvas.focus();
+        };
+
+        window.ejectWvd = function(drive) {
+            const driveLetter = (drive === 0) ? 'F' : 'R';
+            Module.ccall('eject_disk', null, ['number'], [drive]);
+            document.getElementById('disk' + drive + 'Input').value = '';
+            document.getElementById('status').textContent = `Ejected Drive ${driveLetter}`;
+            canvas.focus();
+            document.getElementById('disk' + drive + 'Select').value = '';
+        };
+
+        // Optional named presets map for short URLs like ?preset=startrek
+        const PRESETS = [
+            { id: 'adventure',    label: 'Adventure', disk: 'best_of_BD_fules.wvd', prog: 'ADVENTUR',
+              instructions: [
+                "Adventure - B&D Fules, circa 1981",
+                "• Try to find the golden grail and escape the black castle with it.",
+                "• Find keys to unlock doors, avoid bats, wyverns and dragons.",
+                "• Controls: ",
+                "  • Keypad: down(2)/up(8)/left(4)/right(6)/stop(5)",
+                "  • A - android decoy, deploy against dragon/wyvern",
+                "  • S - swing sword at dragon",
+                "  • D - defend against dragon/wyvern fire",
+                "  • F - use pesticide against bat",
+                "  • H - hypnotize dragon",
+                "  • F9 - give up (when stuck in a room with no doors), to reincarnate",
+                "  • Lower case does not work, except to reincarnate (so, maybe keep CAPS LOCK on)",
+                "• Notes:",
+                "  • Save food and pesticide for bringing the grail back, any death and",
+                "      you'll have to find the grail again.",
+                "  • wt=water, fd=food, these will be needed regularly, don't waste them.",
+                "  • A 'good box' is needed to hold the golden grail.",
+                "  • You only get up to about 5 reincarnations.",
+                "  • A dungeon map is available on request to aid adventurers, email shellshockgame@gmail.com"
+              ].join("\n") },
+            { id: 'skydive',     label: 'Sky Dive',    disk: 'best_of_BD_fules.wvd', prog: 'SKY-DIVE',
+              instructions: [
+                "Sky Dive - B&D Fules, circa 1981",
+                "• Parachute onto the target",
+                "• Controls: any key = jump, open parachute, 1 = float left, 3 = float right.",
+              ].join("\n") },
+            { id: 'depthcharge', label: 'Depth Charge',    disk: 'best_of_BD_fules.wvd', prog: 'DEPTH CH',
+              instructions: [
+                "Depth Charge - B&D Fules, circa 1981",
+                "• Avoid the torpedoes",
+                "• Controls: 4 = left, 6 = right, 5 = drop depth charge",
+              ].join("\n") }
+        ];
+
+        // Build Quick Launch buttons from PRESETS
+        function renderPresetButtons() {
+            const bar = document.getElementById('presets-bar');
+            if (!bar) return;
+            PRESETS.forEach(p => {
+                const btn = document.createElement('button');
+                btn.textContent = p.label;
+                btn.title = `Launch ${p.prog} from ${p.disk} (?preset=${p.id})`;
+                btn.style.cssText = 'background:#1f2e1f; color:#00ff66; border:1px solid #00ff66; padding:4px 10px; font-family:monospace; cursor:pointer;';
+                btn.onclick = () => launchPreset(p.instructions, p.disk, p.prog);
+                bar.appendChild(btn);
+            });
+        }
+        renderPresetButtons();
+
+        // Check URL parameters (?preset=<id> OR ?disk=<file>&prog=<name>)
+        function checkUrlAutoLaunch() {
+            const params = new URLSearchParams(window.location.search);
+            const presetId = (params.get('preset') || '').toLowerCase();
+            const match = PRESETS.find(p => p.id.toLowerCase() === presetId);
+
+            const disk = match ? match.disk : params.get('disk');
+            const prog = match ? match.prog : params.get('prog');
+            const inst = match ? match.instructions : params.get('instructions');
+
+            if (disk && prog) {
+                setTimeout(() => launchPreset(inst, disk, prog.toUpperCase()), 450);
+            }
+        }
+
+        let bootAnnounced = false;
+        let lastScreenText = '';
+        let isPasting = false;
+        let glyphAtlas = null;
+
+        // Build an offscreen 256-glyph sprite sheet from the Wang 2200 chargen ROM
+        function buildGlyphAtlas(chargenPtr) {
+            const mem = Module.HEAPU8;
+            const cellW = 10;
+            const cellH = 22; // 11 hardware rows * 2x vertical scanline aspect
+            const atlas = document.createElement('canvas');
+            atlas.width = 256 * cellW;
+            atlas.height = cellH;
+            const actx = atlas.getContext('2d');
+            actx.imageSmoothingEnabled = false;
+
+            for (let chr = 0; chr < 256; chr++) {
+                const ch = chr & 0x7F;
+                const baseX = chr * cellW;
+
+                for (let bmr = 0; bmr < 11; bmr++) {
+                    // Authentic Wang 2200 10x11 cell mapping (rows 2..9 = 8x8 glyph)
+                    let pixrow = (bmr >= 2 && bmr < 10)
+                        ? mem[chargenPtr + 8 * ch + (bmr - 2)]
+                        : 0x00;
+
+                    // Shift into 10-pixel row (bits 9..0)
+                    pixrow <<= 1;
+
+                    // Hardware stippled underline on row 10 when chr >= 0x90
+                    const isUnderline = (chr >= 0x90) && (bmr === 10);
+                    if (isUnderline) {
+                        pixrow = 0x55 << 1;
+                    }
+
+                    if (pixrow === 0) continue;
+
+                    actx.fillStyle = isUnderline ? '#00b84a' : '#00ff66';
+                    for (let bit = 0; bit < 10; bit++) {
+                        if (pixrow & (1 << (9 - bit))) {
+                            // 2px tall with subtle 1px phosphor scanline gap (or solid 2px)
+                            actx.fillRect(baseX + bit, bmr * 2, 1, 2);
+                        }
+                    }
+                }
+            }
+            return atlas;
+        }
+
+        window.renderCRT = function(cols, rows, curs_x, curs_y, displayPtr) {
+            if (!bootAnnounced) {
+                bootAnnounced = true;
+                const el = document.getElementById('status');
+                if (el) el.textContent = 'Wang 2200T/PCS-II Ready. Click terminal and type.';
+                canvas.focus();
+                checkUrlAutoLaunch();
+            }
+
+            if (!glyphAtlas && typeof Module._get_chargen_ptr === 'function') {
+                const ptr = Module._get_chargen_ptr();
+                if (ptr) glyphAtlas = buildGlyphAtlas(ptr);
+            }
+
+            const cellW = 10;
+            const cellH = 22;
+            const targetWidth = cols * cellW;
+            const targetHeight = rows * cellH;
+            if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+                canvas.width = targetWidth;
+                canvas.height = targetHeight;
+                ctx.imageSmoothingEnabled = false;
+            }
+
+            ctx.fillStyle = '#050a05';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const mem = Module.HEAPU8;
+            const screenLines = [];
+
+            for (let y = 0; y < rows; y++) {
+                let rowStr = '';
+                const dstY = y * cellH;
+                for (let x = 0; x < cols; x++) {
+                    const charCode = mem[displayPtr + y * cols + x];
+                    const ascii = charCode & 0x7F;
+                    rowStr += (ascii >= 32 && ascii < 127) ? String.fromCharCode(ascii) : ' ';
+
+                    if (charCode !== 0 && charCode !== 32 && glyphAtlas) {
+                        ctx.drawImage(
+                            glyphAtlas,
+                            charCode * cellW, 0, cellW, cellH,
+                            x * cellW, dstY, cellW, cellH
+                        );
+                    }
+                }
+                screenLines.push(rowStr.replace(/\s+$/, ''));
+            }
+            lastScreenText = screenLines.join('\n').replace(/\n+$/, '');
+
+            // Authentic blinking block/underline cursor
+            if (curs_x >= 0 && curs_x < cols && curs_y >= 0 && curs_y < rows) {
+                const blinkOn = Math.floor(performance.now() / 350) % 2 === 0;
+                if (blinkOn) {
+                    ctx.fillStyle = 'rgba(0, 255, 102, 0.75)';
+                    ctx.fillRect(curs_x * cellW, curs_y * cellH + cellH - 4, cellW, 4);
+                }
+            }
+        };
+
+        window.copyScreen = async function() {
+            const statusEl = document.getElementById('status');
+            try {
+                await navigator.clipboard.writeText(lastScreenText);
+                statusEl.textContent = 'Copied CRT screen text to clipboard.';
+            } catch (err) {
+                // Fallback for HTTP LAN origins where navigator.clipboard requires HTTPS
+                const ta = document.createElement('textarea');
+                ta.value = lastScreenText;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                statusEl.textContent = 'Copied CRT screen text to clipboard.';
+            }
+            canvas.focus();
+        };
+
+        async function feedTextToEmulator(text) {
+            if (!text || !Module._send_keystroke || isPasting) return;
+            isPasting = true;
+            const statusEl = document.getElementById('status');
+            statusEl.textContent = 'Pasting text...';
+
+            const normalized = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+
+            for (let i = 0; i < normalized.length; i++) {
+                const ch = normalized[i];
+                if (ch === '\n') {
+                    Module._send_keystroke(13);
+                    // Wait 150ms for Wang BASIC to tokenize & store the line
+                    await new Promise(r => setTimeout(r, 150));
+                } else {
+                    const code = ch.charCodeAt(0);
+                    if (code >= 32 && code <= 126) {
+                        Module._send_keystroke(code);
+                        // Wait 35ms (~2 animation frames) so the 1-byte kb buffer never overflows
+                        await new Promise(r => setTimeout(r, 35));
+                    }
+                }
+            }
+
+            isPasting = false;
+            statusEl.textContent = 'Paste complete.';
+            canvas.focus();
+        }
+
+        window.pasteClipboard = async function() {
+            try {
+                const text = await navigator.clipboard.readText();
+                await feedTextToEmulator(text);
+            } catch (err) {
+                // Fallback prompt for HTTP LAN origins where clipboard.readText() is blocked
+                const text = prompt('Paste BASIC code or text to type into the Wang 2200:');
+                if (text !== null) {
+                    await feedTextToEmulator(text);
+                }
+            }
+        };
+
+        // Also intercept native Ctrl+V / Cmd+V paste events directly
+        window.addEventListener('paste', function(e) {
+            const text = (e.clipboardData || window.clipboardData).getData('text');
+            if (text) {
+                e.preventDefault();
+                feedTextToEmulator(text);
+            }
+        });
+
+        // Keyboard input handling
+        window.addEventListener('keydown', function(e) {
+            // Focus canvas when clicked
+            canvas.addEventListener('click', () => canvas.focus());
+
+            if (!Module._send_keystroke) return;
+
+            // Only capture keys when not typing in an input/select element
+            if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)) {
+              return;
+            }
+
+            let key = 0;
+            if ((e.ctrlKey && (e.key === 'c' || e.key === 'C')) || e.key === 'Pause') {
+                sendSpecial(0x0200); // KEYCODE_HALT
+                e.preventDefault();
+                return;
+            }
+            if (e.key === 'Insert') {
+                sendSpecial(0xF0);   // KEYCODE_EDIT
+                e.preventDefault();
+                return;
+            }
+            // Map F1..F12 to Wang Special Function keys SF0..SF11 (0x0100 | 0..11)
+            if (e.key.startsWith('F') && e.key.length <= 3) {
+                const fnNum = parseInt(e.key.slice(1), 10);
+                if (fnNum >= 1 && fnNum <= 12) {
+                    sendSpecial(0x0100 | fnNum);
+                    e.preventDefault();
+                    return;
+                }
+            }
+
+            if (e.ctrlKey || e.metaKey) return;
+
+            if (e.key.length === 1) {
+                key = e.key.charCodeAt(0);
+            } else {
+                switch (e.key) {
+                    case 'Enter': key = 13; break;
+                    case 'Backspace': key = 8; break;
+                    case 'Tab': key = 9; break;
+                    case 'Escape': key = 27; break;
+                    case 'ArrowUp': key = 0x81; break;
+                    case 'ArrowDown': key = 0x82; break;
+                    case 'ArrowLeft': key = 0x83; break;
+                    case 'ArrowRight': key = 0x84; break;
+                    default: return;
+                }
+            }
+
+            if (key > 0) {
+                Module._send_keystroke(key);
+                e.preventDefault();
+            }
+        });
+
+        // Update status when module is loaded
+        var Module = {
+            onRuntimeInitialized: function() {
+                const el = document.getElementById('status');
+                if (el) el.textContent = 'Wang 2200T/PCS-II Ready. Click terminal and type.';
+                canvas.focus();
+            }
+        };
+    </script>
+    <script src="wangemu.js"></script>
+</body>
+</html>

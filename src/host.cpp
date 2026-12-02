@@ -2,6 +2,7 @@
 // headers
 // ============================================================================
 
+#include <emscripten.h>
 #include "Ui.h"                 // pick up debugging def of "new", but make this cleaner
 #include "UiSystem.h"           // sharing info between UI_wxgui modules
 #include "host.h"
@@ -531,14 +532,7 @@ host::configWriteWinGeom(wxWindow *wxwin,
 int64
 host::getTimeMs()
 {
-    // newer api should provide more accurate measurement of time
-    // NB: wxLongLong can't be mapped directly to "long long" type,
-    //     thus the following gyrations
-    const wxLongLong x_time_us = stopwatch->TimeInMicro();
-    const uint32 x_low     = x_time_us.GetLo();
-    const  int32 x_high    = x_time_us.GetHi();
-    const  int64 x_time_ms = (((int64)x_high << 32) | x_low) / 1000;
-    return x_time_ms;
+    return static_cast<int64>(emscripten_get_now());
 }
 
 
@@ -546,7 +540,7 @@ host::getTimeMs()
 void
 host::sleep(unsigned int ms)
 {
-    wxMilliSleep(ms);
+    (void) ms;
 }
 
 // vim: ts=8:et:sw=4:smarttab
