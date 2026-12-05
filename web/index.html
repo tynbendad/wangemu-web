@@ -624,14 +624,14 @@
                 const ch = normalized[i];
                 if (ch === '\n') {
                     Module._send_keystroke(13);
-                    // Wait 150ms for Wang BASIC to tokenize & store the line
-                    await new Promise(r => setTimeout(r, 150));
+                    // Wait 250ms for Wang BASIC to tokenize & store the line
+                    await new Promise(r => setTimeout(r, 250));
                 } else {
                     const code = ch.charCodeAt(0);
                     if (code >= 32 && code <= 126) {
                         Module._send_keystroke(code);
-                        // Wait 35ms (~2 animation frames) so the 1-byte kb buffer never overflows
-                        await new Promise(r => setTimeout(r, 35));
+                        // Wait 55ms so the keyboard buffer never overflows on ARM/mobile browsers
+                        await new Promise(r => setTimeout(r, 55));
                     }
                 }
             }
