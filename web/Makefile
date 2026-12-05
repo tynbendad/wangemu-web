@@ -12,7 +12,7 @@ OBJS = $(patsubst $(SRC_DIR)/%.cpp,$(BUILD_DIR)/%.o,$(ALL_CPP)) \
        $(BUILD_DIR)/UiCrt_Charset.o \
        $(BUILD_DIR)/i8080.o
 
-EXPORTS = '["_main","_send_keystroke","_mount_disk","_flush_disk","_eject_disk","_trigger_reset","_set_turbo","_get_chargen_ptr"]'
+EXPORTS = '["_main","_send_keystroke","_mount_disk","_flush_disk","_eject_disk","_trigger_reset","_set_speed_mode","_set_turbo","_get_chargen_ptr"]'
 
 .PHONY: all dist serve clean
 

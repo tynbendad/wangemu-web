@@ -23,7 +23,7 @@ struct TermInfo {
 };
 
 static TermInfo g_term = {0, 0, 0, nullptr};
-static bool g_turbo = false;
+static int g_speed_mode = 0; // 0 = 1x Realtime, 1 = 2x Speed, 2 = Turbo
 
 // ---- UI Interface Implementations ----
 
@@ -91,7 +91,13 @@ bool UI_confirm(const char *fmt, ...) {
 // ---- Emscripten Main Loop & Keyboard Forwarding ----
 
 static void main_loop() {
-    system2200::emulateTimeslice(g_turbo ? 200 : 16);
+    int effective_ms = 16;
+    if (g_speed_mode == 1) {
+        effective_ms = 32;
+    } else if (g_speed_mode >= 2) {
+        effective_ms = 200;
+    }
+    system2200::emulateTimeslice(effective_ms);
 
     // Render CRT buffer onto HTML5 canvas via JS helper
     if (g_term.crt_state) {
@@ -120,11 +126,16 @@ extern "C" {
     }
 
     EMSCRIPTEN_KEEPALIVE
-    void set_turbo(int enabled) {
-        g_turbo = (enabled != 0);
-        bool realtime = !g_turbo;
+    void set_speed_mode(int mode) {
+        g_speed_mode = mode;
+        bool realtime = (g_speed_mode == 0);
         system2200::regulateCpuSpeed(realtime);
         system2200::setDiskRealtime(realtime);
+    }
+
+    EMSCRIPTEN_KEEPALIVE
+    void set_turbo(int enabled) {
+        set_speed_mode(enabled ? 2 : 0);
     }
 
     EMSCRIPTEN_KEEPALIVE
