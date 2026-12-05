@@ -117,6 +117,7 @@
             <div id="sys-controls" style="margin-bottom: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
                 <button onclick="sendSpecial(0x0200)" style="background:#332200; color:#ffcc00; border:1px solid #ffcc00; padding:5px 12px; font-family:monospace; cursor:pointer;">HALT / STEP (Ctrl+C)</button>
                 <button onclick="sendSpecial(0xF0)" style="background:#1a2633; color:#66ccff; border:1px solid #66ccff; padding:5px 12px; font-family:monospace; cursor:pointer;">EDIT (Insert)</button>
+                <button onclick="toggleMobileKeyboard()" style="background:#1a2633; color:#66ccff; border:1px solid #66ccff; padding:5px 12px; font-family:monospace; cursor:pointer;">KEYBOARD</button>
                 <button onclick="sendSpecial(0x0201)" style="background:#222; color:#00ff66; border:1px solid #00ff66; padding:5px 12px; font-family:monospace; cursor:pointer;">RESET</button>
                 <button onclick="doColdReset()" style="background:#331111; color:#ff6666; border:1px solid #ff6666; padding:5px 12px; font-family:monospace; cursor:pointer;">COLD REBOOT</button>
                 <button onclick="copyScreen()" style="background:#162916; color:#00ff66; border:1px solid #00ff66; padding:5px 12px; font-family:monospace; cursor:pointer;">COPY SCREEN</button>
@@ -1359,6 +1360,46 @@
                 canvas.focus();
             }
         };
+
+        // Mobile Virtual Keyboard Support
+        const mobileInput = document.createElement('input');
+        mobileInput.type = 'text';
+        mobileInput.id = 'mobileKeyboardInput';
+        mobileInput.autocomplete = 'off';
+        mobileInput.autocapitalize = 'off';
+        mobileInput.spellcheck = false;
+        mobileInput.style.cssText = 'position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; left: 0; top: 0;';
+        document.body.appendChild(mobileInput);
+
+        function toggleMobileKeyboard() {
+            if (document.activeElement === mobileInput) {
+                mobileInput.blur();
+                canvas.focus();
+            } else {
+                mobileInput.focus();
+            }
+        }
+
+        mobileInput.addEventListener('input', function(e) {
+            const val = e.target.value;
+            if (val.length > 0 && Module._send_keystroke) {
+                for (let i = 0; i < val.length; i++) {
+                    Module._send_keystroke(val.charCodeAt(i));
+                }
+                e.target.value = '';
+            }
+        });
+
+        mobileInput.addEventListener('keydown', function(e) {
+            if (!Module._send_keystroke) return;
+            if (e.key === 'Backspace') {
+                Module._send_keystroke(8);
+                e.preventDefault();
+            } else if (e.key === 'Enter') {
+                Module._send_keystroke(13);
+                e.preventDefault();
+            }
+        });
     </script>
     <script src="wangemu.js"></script>
 </body>
