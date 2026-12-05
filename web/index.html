@@ -243,38 +243,6 @@
                 </div>
             </div>
         </div>
-        </div>
-                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
-                    <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                        <strong>Drive R (1):</strong>
-                        <select id="disk1Select" onchange="loadServerWvd(1, this)" style="background:#222; color:#00ff66; border:1px solid #444; padding:3px 6px; font-family:monospace;">
-                            <option value="">-- Server Disks --</option>
-                            <!-- Add your .wvd filenames from ~/wangemu/src/disks/ here -->
-                        </select>
-                        <input type="file" id="disk1Input" accept=".wvd" onchange="loadWvd(1, this)" style="color: #00ff66; max-width: 180px;">
-                    </div>
-                    <div style="display: flex; gap: 6px;">
-                        <button onclick="saveWvd(1)" style="background:#222; color:#00ff66; border:1px solid #00ff66; padding:3px 8px; font-family:monospace; cursor:pointer;">Download</button>
-                        <button onclick="ejectWvd(1)" style="background:#222; color:#ff6666; border:1px solid #ff6666; padding:3px 8px; font-family:monospace; cursor:pointer;">Eject</button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 5. Quick Reference Cheat Sheet (Bottom) -->
-            <div id="cheat-sheet" style="padding: 12px 16px; background: #161a16; border: 1px solid #2a3a2a; border-radius: 6px; font-size: 0.85em; color: #99cc99; width: 640px; box-sizing: border-box; margin-bottom: 12px;">
-                <div style="margin-bottom: 8px; color: #00ff66;"><strong>Wang 2200 BASIC Quick Reference (ALL CAPS)</strong></div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px 28px;">
-                    <div style="display: flex; justify-content: space-between;"><code>LIST DC F</code><span style="color:#77aa77;">Catalog (F or R)</span></div>
-                    <div style="display: flex; justify-content: space-between;"><code>RUN</code><span style="color:#77aa77;">Run program</span></div>
-                    <div style="display: flex; justify-content: space-between;"><code>LOAD DC F "NAME"</code><span style="color:#77aa77;">Load (F or R)</span></div>
-                    <div style="display: flex; justify-content: space-between;"><code>LIST</code><span style="color:#77aa77;">List memory</span></div>
-                    <div style="display: flex; justify-content: space-between;"><code>SAVE DC F "NAME"</code><span style="color:#77aa77;">Save (F or R)</span></div>
-                    <div style="display: flex; justify-content: space-between;"><code>CLEAR</code><span style="color:#77aa77;">Erase memory</span></div>
-                    <div style="display: flex; justify-content: space-between;"><code>EDIT (Insert)</code><span style="color:#77aa77;">Line edit mode</span></div>
-                    <div style="display: flex; justify-content: space-between;"><code>HALT (Ctrl+C)</code><span style="color:#77aa77;">Break / step</span></div>
-                </div>
-            </div>
-        </div>
     </div>
 
     <!-- Key Edit Modal -->
