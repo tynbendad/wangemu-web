@@ -612,6 +612,28 @@
             canvas.focus();
         };
 
+        // 1. Track real Emscripten main-loop frames without touching wangemu.js
+        let emuFrames = 0;
+        const _origRAF = window.requestAnimationFrame.bind(window);
+        window.requestAnimationFrame = function(cb) {
+            return _origRAF(function(ts) {
+                emuFrames++;
+                cb(ts);
+            });
+        };
+
+        function waitEmuFrames(count) {
+            return new Promise(resolve => {
+                const target = emuFrames + count;
+                function poll() {
+                    if (emuFrames >= target) resolve();
+                    else _origRAF(poll);
+                }
+                _origRAF(poll);
+            });
+        }
+
+        // 2. Replace feedTextToEmulator with frame-locked pacing
         async function feedTextToEmulator(text) {
             if (!text || !Module._send_keystroke || isPasting) return;
             isPasting = true;
@@ -624,14 +646,14 @@
                 const ch = normalized[i];
                 if (ch === '\n') {
                     Module._send_keystroke(13);
-                    // Wait 300ms for Wang BASIC to tokenize & store the line
-                    await new Promise(r => setTimeout(r, 300));
+                    // Wait 15 actual emulator ticks for Wang BASIC to tokenize & scroll
+                    await waitEmuFrames(15);
                 } else {
                     const code = ch.charCodeAt(0);
                     if (code >= 32 && code <= 126) {
                         Module._send_keystroke(code);
-                        // Wait 70ms so the keyboard buffer never overflows on ARM/mobile browsers
-                        await new Promise(r => setTimeout(r, 70));
+                        // Wait 4 actual emulator ticks so IoCardKeyboard always finishes its strobe
+                        await waitEmuFrames(4);
                     }
                 }
             }
