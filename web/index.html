@@ -240,7 +240,7 @@
                     <div style="display: flex; justify-content: space-between;"><code>SAVE DC F "NAME"</code><span style="color:#77aa77;">Save (F or R)</span></div>
                     <div style="display: flex; justify-content: space-between;"><code>CLEAR</code><span style="color:#77aa77;">Erase memory</span></div>
                     <div style="display: flex; justify-content: space-between;"><code>EDIT (Insert)</code><span style="color:#77aa77;">Line edit mode</span></div>
-                    <div style="display: flex; justify-content: space-between;"><code>HALT (Ctrl+C)</code><span style="color:#77aa77;">Break / speech</span></div>
+                    <div style="display: flex; justify-content: space-between;"><code>HALT (Ctrl+C)</code><span style="color:#77aa77;">Break / Step</span></div>
                 </div>
             </div>
         </div>
@@ -598,12 +598,12 @@
                 { label: '9', keycode: 57 },
                 { label: 'A', sublabel: 'DECOY', keycode: 65, colorHex: 0xFF2B2214 },
                 { label: '4', sublabel: 'LEFT', keycode: 52, colorHex: 0xFF1E3524 },
-                { label: '5', sublabel: 'ACT/FIRE', keycode: 53, colorHex: 0xFF2E1E1E },
+                { label: '5', sublabel: 'STOP', keycode: 53, colorHex: 0xFF1E3524 },
                 { label: '6', sublabel: 'RIGHT', keycode: 54, colorHex: 0xFF1E3524 },
                 { label: 'S', sublabel: 'SWORD', keycode: 83, colorHex: 0xFF2B2214 },
-                { label: '1', sublabel: 'L-CHUTE', keycode: 49 },
+                { label: '1', keycode: 49 },
                 { label: '2', sublabel: 'DOWN', keycode: 50, colorHex: 0xFF1E3524 },
-                { label: '3', sublabel: 'R-CHUTE', keycode: 51 },
+                { label: '3', keycode: 51 },
                 { label: 'D', sublabel: 'DEFEND', keycode: 68, colorHex: 0xFF2B2214 },
                 { label: 'F', sublabel: 'SPRAY', keycode: 70, colorHex: 0xFF2B2214 },
                 { label: 'H', sublabel: 'HYPNO', keycode: 72, colorHex: 0xFF2B2214 },
