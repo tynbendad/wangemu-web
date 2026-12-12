@@ -779,8 +779,29 @@
                 { label: 'N', sublabel: 'NO', keycode: 78 },
               ]
             },
+            { id: 'tinylm', label: 'TinyLM Chatbot', disk: 'AI.wvd', prog: 'TINYLM',
+              instructions: 'TinyLM v2 Chatbot (TINYLM + TINYLMW, 2026, created with AI)\n• 12-neuron Word-Level Seq2Seq Encoder-Decoder RNN (120-word vocab, 2,516 full BCD weights fast-loaded via DATALOAD DC) with multi-turn thought-vector memory.\n• Ask any question, then type MORE / WHY / EXPLAIN to follow up on the topic! Commands: /V=Vocab, /T=Thought bar, /C=Clear+Reset, /Q=Quit.',
+              customKeypad: [
+                { label: 'HI', sublabel: 'GREET', macro: 'HI\n', colorHex: 0xFF1E3524 },
+                { label: 'WHO', sublabel: 'IDENTITY', macro: 'WHO ARE YOU?\n', colorHex: 0xFF162838 },
+                { label: 'HOW', sublabel: 'SEQ2SEQ', macro: 'HOW DO YOU WORK?\n', colorHex: 0xFF162838 },
+                { label: 'MORE', sublabel: 'FOLLOWUP', macro: 'MORE\n', colorHex: 0xFF1E3524 },
+                { label: 'WANG', sublabel: '2200T', macro: 'WHAT IS WANG?\n', colorHex: 0xFF162838 },
+                { label: 'RAM', sublabel: '32K MEM', macro: 'HOW MUCH RAM?\n', colorHex: 0xFF162838 },
+                { label: 'SPACE', sublabel: 'STARS', macro: 'ABOUT SPACE\n', colorHex: 0xFF162838 },
+                { label: 'WHY', sublabel: 'FOLLOWUP', macro: 'WHY\n', colorHex: 0xFF1E3524 },
+                { label: 'JOKE', sublabel: 'FUNNY', macro: 'TELL A JOKE\n', colorHex: 0xFF2B2214 },
+                { label: '5+5', sublabel: 'MATH', macro: 'FIVE PLUS FIVE\n', colorHex: 0xFF2B2214 },
+                { label: 'PI', sublabel: '3.14', macro: 'WHAT IS PI?\n', colorHex: 0xFF2B2214 },
+                { label: 'CATS', sublabel: 'CRT', macro: 'DO YOU LIKE CATS?\n', colorHex: 0xFF2B2214 },
+                { label: '/V', sublabel: 'VOCAB', macro: '/V\n' },
+                { label: '/T', sublabel: 'THOUGHT', macro: '/T\n' },
+                { label: '/C', sublabel: 'CLEAR', macro: '/C\n' },
+                { label: '/Q', sublabel: 'QUIT', macro: '/Q\n', colorHex: 0xFF2E1E1E },
+              ]
+            },
             { id: 'aitpuzz', label: 'AI 8-Puzzle', disk: 'AI.wvd', prog: 'AITPUZZ',
-              instructions: 'AI 8-Puzzle (AITPUZZ)\n• Slide tiles A-H into order (A B C / D E F / G H) using 8/2/4/6 (or W/S/A/D).\n• Press N for Neural Network auto-solve, F for Fast NN mode, P to pause, R for new puzzle, Q to quit.',
+              instructions: 'AI 8-Puzzle (AITPUZZ, 2026, created with AI)\n• Slide tiles A-H into order (A B C / D E F / G H) using 8/2/4/6 (or W/S/A/D).\n• Press N for Neural Network auto-solve, F for Fast NN mode, P to pause, R for new puzzle, Q to quit.',
               customKeypad: [
                 { label: '7', keycode: 55 },
                 { label: '8', sublabel: 'UP', keycode: 56, colorHex: 0xFF1E3524 },
@@ -801,7 +822,7 @@
               ]
             },
             { id: 'nnect4', label: 'NN Connect 4', disk: 'AI.wvd', prog: 'NNECT4',
-              instructions: 'Neural Network Connect 4 (NNECT4)\n• Drop pieces into columns 1-7 to get 4 in a row against the 13->6->1 neural net.\n• Press 1 (You first) or 2 (Wang first) to start, Q to quit.',
+              instructions: 'Neural Network Connect 4 (NNECT4, 2026, created with AI)\n• Drop pieces into columns 1-7 to get 4 in a row against the 13->6->1 neural net.\n• Press 1 (You first) or 2 (Wang first) to start, Q to quit.',
               customKeypad: [
                 { label: '7', sublabel: 'COL 7', keycode: 55, colorHex: 0xFF1E3524 },
                 { label: '8', keycode: 56 },
@@ -822,7 +843,7 @@
               ]
             },
             { id: 'aigalaga', label: 'AI Galaga', disk: 'AI.wvd', prog: 'AIGALAGA',
-              instructions: 'AI Galaga (B&D Fules / AI Edition, 2026)\n• Defend against diving Bees, Butterflies, and 2-hit Boss Galagas.\n• Shoot a diving Boss carrying your captured ship to unlock dual-fighter firepower!\n• Controls: 1=Left, 2=Fire, 3=Right.',
+              instructions: 'AI Galaga (B&D Fules / AI Edition, 2026, created with AI)\n• Defend against diving Bees, Butterflies, and 2-hit Boss Galagas.\n• Shoot a diving Boss carrying your captured ship to unlock dual-fighter firepower!\n• Controls: 1=Left, 2=Fire, 3=Right.',
               customKeypad: [
                 { label: '7', keycode: 55 },
                 { label: '8', keycode: 56 },
