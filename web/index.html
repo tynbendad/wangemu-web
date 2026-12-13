@@ -408,12 +408,12 @@
             let files = [];
             try {
                 // First try static manifest.json (works on any static host / GitHub Pages)
-                const mRes = await fetch('disks/manifest.json');
+                const mRes = await fetch('disks/manifest.json', { cache: 'no-cache' });
                 if (mRes.ok) {
                     files = await mRes.json();
                 } else {
                     // Fallback: parse Python http.server directory listing of disks/
-                    const dRes = await fetch('disks/');
+                    const dRes = await fetch('disks/', { cache: 'no-cache' });
                     if (dRes.ok) {
                         const html = await dRes.text();
                         const matches = [...html.matchAll(/href="([^"]+\.wvd)"/gi)];
@@ -523,7 +523,7 @@
             const statusEl = document.getElementById('status');
             statusEl.textContent = `Fetching ${fname}...`;
             try {
-                const res = await fetch('disks/' + encodeURIComponent(fname));
+                const res = await fetch('disks/' + encodeURIComponent(fname), { cache: 'no-cache' });
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 const data = new Uint8Array(await res.arrayBuffer());
                 try { fs.mkdir('/disks'); } catch (e) {}
