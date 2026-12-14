@@ -14,7 +14,7 @@ OBJS = $(patsubst $(SRC_DIR)/%.cpp,$(BUILD_DIR)/%.o,$(ALL_CPP)) \
 
 EXPORTS = '["_main","_send_keystroke","_mount_disk","_flush_disk","_eject_disk","_trigger_reset","_set_speed_mode","_set_turbo","_get_chargen_ptr"]'
 
-.PHONY: all dist serve clean
+.PHONY: all dist test serve clean
 
 all: $(BUILD_DIR)/wangemu.js
 
@@ -39,6 +39,11 @@ dist: $(BUILD_DIR)/wangemu.js
 	cp index.html $(BUILD_DIR)/wangemu.js $(BUILD_DIR)/wangemu.wasm ../LICENSE $(DIST_DIR)/
 	cp ../disks/*.wvd $(DIST_DIR)/disks/ 2>/dev/null || true
 	python3 -c 'import glob, json, os; files = sorted(os.path.basename(p) for p in glob.glob("../disks/*.wvd")); open("$(DIST_DIR)/disks/manifest.json", "w").write(json.dumps(files, indent=2))'
+	$(MAKE) test
+
+test:
+	python3 ../wvdutil/wvdutil.py $(DIST_DIR)/disks/AI.wvd check
+	node ../tests/test_stargaze.js
 
 serve: dist
 	python3 -m http.server 8080 --directory $(DIST_DIR)
